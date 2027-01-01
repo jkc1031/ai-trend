@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>추세 판별 설문 & 매매 의사결정 (v1.9)</title>
+    <title>추세 판별 설문 & 매매 의사결정 (v1.10)</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & Noto Sans KR -->
@@ -69,7 +69,7 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">추세 판별 설문 & 매매 기록</h1>
-                            <span id="app-version-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-300 border border-emerald-700/50">v1.9</span>
+                            <span id="app-version-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-300 border border-emerald-700/50">v1.10</span>
                         </div>
                         <p class="text-xs text-slate-400">월별 추세 달력(상승: 파랑 / 하락: 빨강) 및 일자별 이력 자동 저장</p>
                     </div>
@@ -118,7 +118,7 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <input 
                         type="date" 
-                        id="target-date-input" 
+                        id="target-date-input" min="2022-01-01" 
                         onchange="onTargetDateChange(this.value)"
                         class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs sm:text-sm font-mono text-white focus:outline-none focus:border-blue-500 transition"
                     >
@@ -215,7 +215,7 @@
             <p>※ 설문 이력은 브라우저(localStorage)에 일자별 최종 결과로 자동 저장됩니다.</p>
             <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-400">
                 <span>현재 버전</span>
-                <span id="footer-version" class="font-bold text-emerald-400">v1.9</span>
+                <span id="footer-version" class="font-bold text-emerald-400">v1.10</span>
             </div>
         </footer>
     </div>
@@ -226,11 +226,13 @@
             <!-- 모달 헤더 -->
             <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-slate-950/60">
                 <div class="flex items-center gap-2">
-                    <button onclick="changeCalendarMonth(-1)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition" title="이전 달">
+                    <button id="btn-cal-prev" onclick="changeCalendarMonth(-1)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition disabled:opacity-35 disabled:cursor-not-allowed" title="이전 달">
                         &lt;
                     </button>
-                    <h3 id="calendar-month-title" class="text-base sm:text-lg font-bold text-white min-w-[115px] text-center">2027년 01월</h3>
-                    <button onclick="changeCalendarMonth(1)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition" title="다음 달">
+                    <select id="calendar-year-select" onchange="onCalendarYearChange(this.value)" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-sm font-bold text-white focus:outline-none focus:border-blue-500 transition">
+                    </select>
+                    <h3 id="calendar-month-title" class="text-base sm:text-lg font-bold text-white min-w-[64px] text-center">01월</h3>
+                    <button id="btn-cal-next" onclick="changeCalendarMonth(1)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition disabled:opacity-35 disabled:cursor-not-allowed" title="다음 달">
                         &gt;
                     </button>
                 </div>
@@ -285,7 +287,7 @@
         /**
          * 소스코드 버전 관리
          */
-        const APP_VERSION = 'v1.9';
+        const APP_VERSION = 'v1.10';
         const STORAGE_KEY = 'ai_trend_survey_history_v1';
 
         let step = 1; // 1, 2, 3(조건부), 4(결과)
@@ -412,14 +414,54 @@
             }
         }
 
+        const MIN_CALENDAR_YEAR = 2022;
+
+        function getMaxCalendarYear() {
+            return Math.max(MIN_CALENDAR_YEAR, new Date().getFullYear());
+        }
+
+        function populateCalendarYearSelect() {
+            const sel = document.getElementById('calendar-year-select');
+            if (!sel) return;
+            const maxYear = getMaxCalendarYear();
+            let opts = '';
+            for (let y = MIN_CALENDAR_YEAR; y <= maxYear; y++) {
+                opts += `<option value="${y}">${y}년</option>`;
+            }
+            sel.innerHTML = opts;
+            sel.value = String(calendarYear);
+        }
+
+        function onCalendarYearChange(val) {
+            const parsed = Number(val);
+            if (!Number.isNaN(parsed)) {
+                calendarYear = Math.min(Math.max(parsed, MIN_CALENDAR_YEAR), getMaxCalendarYear());
+                renderCalendar();
+            }
+        }
+
         function changeCalendarMonth(delta) {
-            calendarMonth += delta;
-            if (calendarMonth < 0) {
-                calendarMonth = 11;
-                calendarYear -= 1;
-            } else if (calendarMonth > 11) {
+            const maxYear = getMaxCalendarYear();
+            let nextYear = calendarYear;
+            let nextMonth = calendarMonth + delta;
+
+            if (nextMonth < 0) {
+                nextMonth = 11;
+                nextYear -= 1;
+            } else if (nextMonth > 11) {
+                nextMonth = 0;
+                nextYear += 1;
+            }
+
+            if (nextYear < MIN_CALENDAR_YEAR) {
+                calendarYear = MIN_CALENDAR_YEAR;
                 calendarMonth = 0;
-                calendarYear += 1;
+            } else if (nextYear > maxYear) {
+                calendarYear = maxYear;
+                calendarMonth = 11;
+            } else {
+                calendarYear = nextYear;
+                calendarMonth = nextMonth;
             }
             renderCalendar();
         }
@@ -436,9 +478,18 @@
             const titleEl = document.getElementById('calendar-month-title');
             const summaryEl = document.getElementById('calendar-month-summary');
             const gridEl = document.getElementById('calendar-grid');
+            const prevBtn = document.getElementById('btn-cal-prev');
+            const nextBtn = document.getElementById('btn-cal-next');
+
+            const maxYear = getMaxCalendarYear();
+            calendarYear = Math.min(Math.max(calendarYear, MIN_CALENDAR_YEAR), maxYear);
+            populateCalendarYearSelect();
 
             const mmStr = String(calendarMonth + 1).padStart(2, '0');
-            titleEl.textContent = `${calendarYear}년 ${mmStr}월`;
+            titleEl.textContent = `${mmStr}월`;
+
+            if (prevBtn) prevBtn.disabled = (calendarYear <= MIN_CALENDAR_YEAR && calendarMonth === 0);
+            if (nextBtn) nextBtn.disabled = (calendarYear >= maxYear && calendarMonth === 11);
 
             const list = loadHistory();
             const recordMap = {};
