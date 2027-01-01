@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>추세 판별 설문 & 매매 의사결정 (v1.4)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans KR', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            925: '#0c1220',
+                            950: '#070b14',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #070b14;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.08) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(59, 130, 246, 0.08) 0px, transparent 50%),
+                radial-gradient(at 50% 100%, rgba(244, 63, 94, 0.05) 0px, transparent 50%);
+            min-height: 100vh;
+        }
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-card {
+            animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0c1220; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+    <div class="max-w-3xl mx-auto px-4 py-6 sm:py-10 min-h-screen flex flex-col justify-between">
+        <div>
+            <!-- 헤더 영역 -->
+            <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500/20 to-blue-500/20 border border-slate-700/80 flex items-center justify-center shadow-lg">
+                        <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">추세 판별 설문 & 매매 기록</h1>
+                            <span id="app-version-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-300 border border-emerald-700/50">v1.4</span>
+                        </div>
+                        <p class="text-xs text-slate-400">설문으로 상승/하락 투표 및 일자별 최종 이력 자동 저장</p>
+                    </div>
+                </div>
+                
+                <div id="vote-summary-badge" class="inline-flex items-center gap-2 self-start sm:self-auto px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 border border-slate-700/80 text-slate-300">
+                    <span class="text-emerald-400">상승 <b id="badge-up-count">0</b>표</span>
+                    <span class="text-slate-600">|</span>
+                    <span class="text-rose-400">하락 <b id="badge-down-count">0</b>표</span>
+                </div>
+            </header>
+
+            <!-- 진행 단계 표시 바 -->
+            <section class="mb-5 bg-slate-900/70 backdrop-blur-md border border-slate-800/90 rounded-2xl p-3.5 sm:p-4 shadow-sm">
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                    <span class="text-xs font-medium text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                        </svg>
+                        설문 진행 단계
+                    </span>
+                    <span id="step-counter" class="text-xs font-semibold text-slate-300 bg-slate-800 px-2.5 py-0.5 rounded-full">
+                        Step 1 / 2
+                    </span>
+                </div>
+                <div id="breadcrumb-chips" class="flex flex-wrap items-center gap-2 min-h-[28px]"></div>
+            </section>
+
+            <!-- 메인 카드 영역 -->
+            <main id="main-card-container" class="mb-6"></main>
+
+            <!-- 하단 네비게이션 -->
+            <div class="flex items-center justify-between gap-3 mb-8">
+                <button 
+                    id="btn-back" 
+                    onclick="goBack()"
+                    class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 border border-slate-700/80 transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-slate-800/90"
+                    disabled
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                    </svg>
+                    이전 단계로
+                </button>
+
+                <button 
+                    id="btn-restart" 
+                    onclick="restartSurvey()"
+                    class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/80 transition active:scale-[0.98]"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                    </svg>
+                    새 설문 시작하기
+                </button>
+            </div>
+
+            <!-- 누적 설문 이력 섹션 -->
+            <section class="mb-8 bg-slate-900/75 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-slate-800 bg-slate-900/90">
+                    <div class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <h2 class="text-sm font-bold text-white">설문 및 추세 판단 이력</h2>
+                        <span id="history-count-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">0건</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="exportHistoryCSV()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-500/30 transition">
+                            CSV 저장
+                        </button>
+                        <button onclick="clearAllHistory()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 transition">
+                            전체 삭제
+                        </button>
+                    </div>
+                </div>
+                <div id="history-list" class="p-4 space-y-3 max-h-[380px] overflow-y-auto">
+                    <!-- JS 렌더링 -->
+                </div>
+            </section>
+        </div>
+
+        <footer class="mt-auto">
+            <p class="text-center text-[11px] text-slate-500 mt-2">
+                ※ 설문 이력은 브라우저(localStorage)에 일자별 최종 결과로 자동 저장됩니다. (<span id="footer-version">v1.4</span>)
+            </p>
+        </footer>
+    </div>
+
+    <script>
+        /**
+         * 소스코드 버전 관리
+         */
+        const APP_VERSION = 'v1.4';
+        const STORAGE_KEY = 'ai_trend_survey_history_v1';
+
+        let step = 1; // 1, 2, 3(조건부), 4(결과)
+        let currentAnswers = {
+            q1: null,
+            q2: null,
+            q3: null,          // 'YES' | 'NO' | 'SKIP'
+            q3TouchCount: 1
+        };
+        let isSavedForCurrentRun = false;
+        let lastSavedWasUpdated = false;
+        let q3RequiredForCurrentRun = false;
+
+        /**
+         * 시간 제외, 날짜만 추출 (YYYY-MM-DD)
+         */
+        function getDateOnly(dateStr) {
+            if (!dateStr) return formatTodayDate();
+            return String(dateStr).slice(0, 10);
+        }
+
+        function formatTodayDate() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        /**
+         * 기존 이력에 시간 포함 항목이나 중복 날짜가 있으면 날짜만 남기고 최신 1건으로 정리
+         */
+        function normalizeHistory(list) {
+            const seenDates = new Set();
+            const normalized = [];
+            for (const item of list) {
+                const dateOnly = getDateOnly(item.date);
+                if (!seenDates.has(dateOnly)) {
+                    seenDates.add(dateOnly);
+                    normalized.push({ ...item, date: dateOnly });
+                }
+            }
+            return normalized;
+        }
+
+        function loadHistory() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return normalizeHistory(parsed);
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveHistory(list) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+            } catch (e) {
+                console.error('Failed to save history:', e);
+            }
+        }
+
+        /**
+         * 오늘 이전 날짜의 가장 최근 기록을 반환 (없으면 null)
+         */
+        function getPreviousDayRecord() {
+            const todayDate = formatTodayDate();
+            const list = loadHistory();
+            const prevRecords = list
+                .filter(item => getDateOnly(item.date) < todayDate)
+                .sort((a, b) => getDateOnly(b.date).localeCompare(getDateOnly(a.date)));
+            return prevRecords.length > 0 ? prevRecords[0] : null;
+        }
+
+        /**
+         * Q3 노출 조건 판별:
+         * 1) 오늘 Q2 === 'YES' (20일선 위 · 매수)
+         * 2) 직전 기록(이전 날)이 존재하고, 그 기록의 Q2 === 'NO' (관망)
+         */
+        function shouldShowQ3(q2Choice) {
+            if (q2Choice !== 'YES') return false;
+            const prevRecord = getPreviousDayRecord();
+            if (!prevRecord) return false; // 첫 매수(이전 기록 없음)일 때는 미노출
+            return prevRecord.q2 === 'NO'; // 이전 날이 관망이었을 때만 노출
+        }
+
+        function getVoteStats(historyList) {
+            let up = 0;
+            let down = 0;
+            historyList.forEach(item => {
+                if (item.trendVote === 'UP') up++;
+                else if (item.trendVote === 'DOWN') down++;
+            });
+            return { up, down };
+        }
+
+        function answerQ1(choice) {
+            currentAnswers.q1 = choice;
+            step = 2;
+            render();
+        }
+
+        function answerQ2(choice) {
+            currentAnswers.q2 = choice;
+            q3RequiredForCurrentRun = shouldShowQ3(choice);
+
+            if (q3RequiredForCurrentRun) {
+                currentAnswers.q3 = null;
+                currentAnswers.q3TouchCount = 1;
+                step = 3;
+                render();
+            } else {
+                currentAnswers.q3 = 'SKIP';
+                currentAnswers.q3TouchCount = 0;
+                completeSurvey();
+            }
+        }
+
+        function selectQ3(choice) {
+            currentAnswers.q3 = choice;
+            if (choice === 'NO') {
+                currentAnswers.q3TouchCount = 0;
+                completeSurvey();
+            } else {
+                if (!currentAnswers.q3TouchCount || currentAnswers.q3TouchCount < 1) {
+                    currentAnswers.q3TouchCount = 1;
+                }
+                render();
+            }
+        }
+
+        function adjustTouchCount(delta) {
+            const next = (currentAnswers.q3TouchCount || 1) + delta;
+            currentAnswers.q3TouchCount = Math.max(1, next);
+            const valEl = document.getElementById('touch-count-val');
+            if (valEl) valEl.textContent = currentAnswers.q3TouchCount;
+            const pctEl = document.getElementById('touch-count-pct');
+            if (pctEl) pctEl.textContent = `${currentAnswers.q3TouchCount * 100}% 추가매수`;
+        }
+
+        function completeSurvey() {
+            step = 4;
+            if (!isSavedForCurrentRun) {
+                const list = loadHistory();
+                const todayDate = formatTodayDate();
+                const prevRecord = getPreviousDayRecord();
+
+                const q1Label = currentAnswers.q1 === 'DOWN'
+                    ? '(17:00~18:00) > 장 마감가 → 하락 +1표'
+                    : '(17:00~18:00) < 장 마감가 → 상승 +1표';
+                const q2Label = currentAnswers.q2 === 'YES'
+                    ? '20일선 위 (매수)'
+                    : '20일선 아래 (관망)';
+
+                let q3Label = '';
+                let actionSummary = '';
+                if (currentAnswers.q2 === 'NO') {
+                    q3Label = '해당 없음 (관망)';
+                    actionSummary = '관망';
+                } else if (!q3RequiredForCurrentRun || currentAnswers.q3 === 'SKIP') {
+                    q3Label = prevRecord ? '해당 없음 (이전 날 매수 유지)' : '해당 없음 (첫 매수)';
+                    actionSummary = '기본 매수';
+                } else if (currentAnswers.q3 === 'YES') {
+                    q3Label = `터치함 (${currentAnswers.q3TouchCount}회 · ${currentAnswers.q3TouchCount * 100}% 추가매수)`;
+                    actionSummary = `매수 + ${currentAnswers.q3TouchCount * 100}% 추가매수`;
+                } else {
+                    q3Label = '터치 안함 (추가매수 없음)';
+                    actionSummary = '기본 매수';
+                }
+
+                const record = {
+                    id: Date.now(),
+                    date: todayDate,
+                    trendVote: currentAnswers.q1,
+                    q1Label,
+                    q2: currentAnswers.q2,
+                    q2Label,
+                    q3: currentAnswers.q3,
+                    q3TouchCount: currentAnswers.q3 === 'YES' ? currentAnswers.q3TouchCount : 0,
+                    q3Label,
+                    actionSummary
+                };
+
+                // 동일한 날짜가 이미 있으면 제거하고 최종 결과로 맨 앞에 업데이트
+                const existingIndex = list.findIndex(item => getDateOnly(item.date) === todayDate);
+                if (existingIndex !== -1) {
+                    list.splice(existingIndex, 1);
+                    lastSavedWasUpdated = true;
+                } else {
+                    lastSavedWasUpdated = false;
+                }
+
+                list.unshift(record);
+                saveHistory(list);
+                isSavedForCurrentRun = true;
+            }
+            render();
+        }
+
+        function goBack() {
+            if (step <= 1) return;
+            if (step === 4) {
+                step = q3RequiredForCurrentRun ? 3 : 2;
+                isSavedForCurrentRun = false;
+            } else {
+                step -= 1;
+            }
+            render();
+        }
+
+        function restartSurvey() {
+            step = 1;
+            currentAnswers = { q1: null, q2: null, q3: null, q3TouchCount: 1 };
+            isSavedForCurrentRun = false;
+            lastSavedWasUpdated = false;
+            q3RequiredForCurrentRun = false;
+            render();
+        }
+
+        function deleteHistoryItem(id) {
+            const list = loadHistory().filter(item => item.id !== id);
+            saveHistory(list);
+            renderHistorySection();
+            renderVoteBadge();
+        }
+
+        function clearAllHistory() {
+            if (!confirm('저장된 모든 설문 이력을 삭제하시겠습니까?')) return;
+            localStorage.removeItem(STORAGE_KEY);
+            renderHistorySection();
+            renderVoteBadge();
+        }
+
+        function exportHistoryCSV() {
+            const list = loadHistory();
+            if (list.length === 0) {
+                alert('내보낼 이력이 없습니다.');
+                return;
+            }
+            const headers = ['날짜', 'Q1_추세투표', 'Q1_내용', 'Q2_20일선여부', 'Q3_터치여부', 'Q3_터치횟수', '최종행동요약'];
+            const rows = list.map(item => [
+                getDateOnly(item.date),
+                item.trendVote === 'UP' ? '상승(+1)' : '하락(+1)',
+                `"${item.q1Label}"`,
+                `"${item.q2Label}"`,
+                `"${item.q3Label}"`,
+                item.q3TouchCount,
+                `"${item.actionSummary}"`
+            ].join(','));
+            const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ai-trend-history_${formatTodayDate()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function renderVoteBadge() {
+            const list = loadHistory();
+            const { up, down } = getVoteStats(list);
+            document.getElementById('badge-up-count').textContent = up;
+            document.getElementById('badge-down-count').textContent = down;
+        }
+
+        function renderBreadcrumbs() {
+            const counterEl = document.getElementById('step-counter');
+            const chipsEl = document.getElementById('breadcrumb-chips');
+            const backBtn = document.getElementById('btn-back');
+
+            backBtn.disabled = step <= 1;
+
+            const totalSteps = q3RequiredForCurrentRun ? 3 : 2;
+            if (step === 4) {
+                counterEl.textContent = lastSavedWasUpdated ? '설문 완료 · 최종 업데이트됨' : '설문 완료 · 저장됨';
+                counterEl.className = 'text-xs font-semibold text-emerald-300 bg-emerald-950/60 border border-emerald-700/60 px-2.5 py-0.5 rounded-full';
+            } else {
+                counterEl.textContent = `Step ${step} / ${totalSteps}`;
+                counterEl.className = 'text-xs font-semibold text-slate-300 bg-slate-800 px-2.5 py-0.5 rounded-full';
+            }
+
+            const q1Chip = currentAnswers.q1
+                ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs border ${currentAnswers.q1 === 'UP' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">Q1: ${currentAnswers.q1 === 'UP' ? '상승 +1표' : '하락 +1표'}</span>`
+                : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs ${step === 1 ? 'bg-blue-500/15 text-blue-300 border border-blue-500/40 font-semibold' : 'bg-slate-800/60 text-slate-500 border border-slate-800'}">Q1. 장 마감가 비교</span>`;
+
+            const q2Chip = currentAnswers.q2 && step > 2
+                ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs border ${currentAnswers.q2 === 'YES' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border-amber-500/30'}">Q2: ${currentAnswers.q2 === 'YES' ? '매수' : '관망'}</span>`
+                : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs ${step === 2 ? 'bg-blue-500/15 text-blue-300 border border-blue-500/40 font-semibold' : 'bg-slate-800/60 text-slate-500 border border-slate-800'}">Q2. 1H 20일선 위</span>`;
+
+            if (q3RequiredForCurrentRun) {
+                const q3Chip = step === 4
+                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs border ${currentAnswers.q3 === 'YES' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' : 'bg-slate-800 text-slate-300 border-slate-700'}">Q3: ${currentAnswers.q3 === 'YES' ? `${currentAnswers.q3TouchCount}회 (${currentAnswers.q3TouchCount * 100}%)` : '터치 없음'}</span>`
+                    : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs ${step === 3 ? 'bg-blue-500/15 text-blue-300 border border-blue-500/40 font-semibold' : 'bg-slate-800/60 text-slate-500 border border-slate-800'}">Q3. 직전 1H 터치</span>`;
+                chipsEl.innerHTML = `${q1Chip}<span class="text-slate-600 text-xs">→</span>${q2Chip}<span class="text-slate-600 text-xs">→</span>${q3Chip}`;
+            } else {
+                chipsEl.innerHTML = `${q1Chip}<span class="text-slate-600 text-xs">→</span>${q2Chip}`;
+            }
+        }
+
+        function renderMainCard() {
+            const container = document.getElementById('main-card-container');
+
+            if (step === 1) {
+                container.innerHTML = `
+                    <div class="animate-card bg-slate-900/90 backdrop-blur-xl border border-slate-700/80 rounded-3xl p-6 sm:p-9 shadow-2xl">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 mb-5">
+                            <span class="text-blue-400 font-bold">Q1</span><span class="text-slate-500">·</span>추세 확률 투표
+                        </span>
+                        <h2 class="text-2xl sm:text-3xl font-bold text-white leading-snug mb-3 break-keep">
+                            (17:00~18:00) 가격이 장 마감 가격보다 낮았나요? 높았나요?
+                        </h2>
+                        <p class="text-sm sm:text-base text-slate-400 mb-8 leading-relaxed break-keep">
+                            선택 결과에 따라 <span class="text-rose-300 font-semibold">추세 하락 확률 +1표</span> 또는 <span class="text-emerald-300 font-semibold">추세 상승 확률 +1표</span>가 누적 기록됩니다.
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                            <button onclick="answerQ1('DOWN')" class="group flex flex-col items-center justify-center gap-1.5 w-full py-5 px-5 rounded-2xl bg-rose-600/20 hover:bg-rose-500 text-rose-200 hover:text-white border-2 border-rose-500/50 hover:border-rose-400 transition active:scale-[0.98]">
+                                <span class="text-base sm:text-lg font-extrabold">(17:00~18:00) &gt; 장 마감가</span>
+                                <span class="text-xs opacity-90">높았음 · 추세 하락 확률 +1표</span>
+                            </button>
+                            <button onclick="answerQ1('UP')" class="group flex flex-col items-center justify-center gap-1.5 w-full py-5 px-5 rounded-2xl bg-emerald-600/20 hover:bg-emerald-500 text-emerald-200 hover:text-white border-2 border-emerald-500/50 hover:border-emerald-400 transition active:scale-[0.98]">
+                                <span class="text-base sm:text-lg font-extrabold">(17:00~18:00) &lt; 장 마감가</span>
+                                <span class="text-xs opacity-90">낮았음 · 추세 상승 확률 +1표</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else if (step === 2) {
+                const prevRecord = getPreviousDayRecord();
+                const prevNotice = prevRecord
+                    ? (prevRecord.q2 === 'NO'
+                        ? `<span class="text-cyan-300 font-semibold">이전 날(${getDateOnly(prevRecord.date)})이 관망</span>이었으므로, 오늘 매수(YES) 선택 시 직전 1시간 봉 터치 여부(Q3)를 추가로 확인합니다.`
+                        : `<span class="text-slate-300">이전 날(${getDateOnly(prevRecord.date)})이 매수 상태</span>였으므로 선택 즉시 결과가 저장됩니다.`)
+                    : `<span class="text-slate-300">이전 기록이 없는 첫 설문</span>이므로 선택 즉시 결과가 저장됩니다.`;
+
+                container.innerHTML = `
+                    <div class="animate-card bg-slate-900/90 backdrop-blur-xl border border-slate-700/80 rounded-3xl p-6 sm:p-9 shadow-2xl">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 mb-5">
+                            <span class="text-blue-400 font-bold">Q2</span><span class="text-slate-500">·</span>매수 / 관망 판단
+                        </span>
+                        <h2 class="text-2xl sm:text-3xl font-bold text-white leading-snug mb-3 break-keep">
+                            한시간 봉이 장 마감 때 20일선 위에 있나요?
+                        </h2>
+                        <p class="text-sm sm:text-base text-slate-400 mb-8 leading-relaxed break-keep">
+                            그렇다면(YES) <span class="text-emerald-300 font-semibold">매수</span>, 아니라면(NO) <span class="text-amber-300 font-semibold">관망</span>으로 판별합니다.<br>
+                            <span class="text-xs mt-1.5 inline-block">${prevNotice}</span>
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                            <button onclick="answerQ2('YES')" class="flex flex-col items-center justify-center gap-1.5 w-full py-5 px-5 rounded-2xl bg-emerald-600/20 hover:bg-emerald-500 text-emerald-200 hover:text-white border-2 border-emerald-500/50 hover:border-emerald-400 transition active:scale-[0.98]">
+                                <span class="text-lg font-extrabold">YES (예)</span>
+                                <span class="text-xs opacity-90">20일선 위 · 매수</span>
+                            </button>
+                            <button onclick="answerQ2('NO')" class="flex flex-col items-center justify-center gap-1.5 w-full py-5 px-5 rounded-2xl bg-amber-600/20 hover:bg-amber-500 text-amber-200 hover:text-white border-2 border-amber-500/50 hover:border-amber-400 transition active:scale-[0.98]">
+                                <span class="text-lg font-extrabold">NO (아니오)</span>
+                                <span class="text-xs opacity-90">20일선 아래 · 관망</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else if (step === 3) {
+                const showCounter = currentAnswers.q3 === 'YES';
+                container.innerHTML = `
+                    <div class="animate-card bg-slate-900/90 backdrop-blur-xl border border-slate-700/80 rounded-3xl p-6 sm:p-9 shadow-2xl">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-cyan-950/60 text-cyan-300 border border-cyan-700/50 mb-5">
+                            <span class="text-cyan-400 font-bold">Q3</span><span class="text-cyan-600">·</span>관망 → 매수 전환 추가매수 여부
+                        </span>
+                        <h2 class="text-2xl sm:text-3xl font-bold text-white leading-snug mb-3 break-keep">
+                            직전 1시간 봉이 20일선 터치를 했었나요?
+                        </h2>
+                        <p class="text-sm sm:text-base text-slate-400 mb-8 leading-relaxed break-keep">
+                            터치했을 경우 <span class="text-cyan-300 font-semibold">횟수만큼 100% 추가매수</span>로 계산되어 이력에 함께 저장됩니다.
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 mb-5">
+                            <button onclick="selectQ3('YES')" class="flex flex-col items-center justify-center gap-1.5 w-full py-5 px-5 rounded-2xl ${showCounter ? 'bg-cyan-500 text-white border-cyan-300' : 'bg-cyan-600/20 hover:bg-cyan-500 text-cyan-200 hover:text-white border-cyan-500/50'} border-2 transition active:scale-[0.98]">
+                                <span class="text-lg font-extrabold">YES (예) · 터치했음</span>
+                                <span class="text-xs opacity-90">횟수 입력 후 완료</span>
+                            </button>
+                            <button onclick="selectQ3('NO')" class="flex flex-col items-center justify-center gap-1.5 w-full py-5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 border-2 border-slate-600 transition active:scale-[0.98]">
+                                <span class="text-lg font-extrabold">NO (아니오) · 안함</span>
+                                <span class="text-xs opacity-90">바로 설문 완료 & 저장</span>
+                            </button>
+                        </div>
+
+                        ${showCounter ? `
+                            <div class="animate-card mt-4 p-4 sm:p-5 rounded-2xl bg-slate-950/70 border border-cyan-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div>
+                                    <div class="text-sm font-bold text-white mb-0.5">터치 횟수 선택</div>
+                                    <div id="touch-count-pct" class="text-xs font-semibold text-cyan-400">${currentAnswers.q3TouchCount * 100}% 추가매수</div>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <button onclick="adjustTouchCount(-1)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xl font-bold">-</button>
+                                    <span id="touch-count-val" class="w-10 text-center text-2xl font-extrabold text-cyan-300">${currentAnswers.q3TouchCount}</span>
+                                    <button onclick="adjustTouchCount(1)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xl font-bold">+</button>
+                                    <button onclick="completeSurvey()" class="ml-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg transition active:scale-[0.98]">
+                                        완료 & 저장
+                                    </button>
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            } else {
+                const list = loadHistory();
+                const { up, down } = getVoteStats(list);
+                const latest = list[0];
+                const isUpTrend = up > down;
+                const isDownTrend = down > up;
+                const trendLabel = isUpTrend ? '추세 상승 우세' : (isDownTrend ? '추세 하락 우세' : '상승·하락 동률');
+                const trendClass = isUpTrend ? 'text-emerald-400' : (isDownTrend ? 'text-rose-400' : 'text-amber-300');
+
+                container.innerHTML = `
+                    <div class="animate-card border-2 border-emerald-500/40 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/30 rounded-3xl p-6 sm:p-8 shadow-2xl">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+                            <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+                                ${lastSavedWasUpdated ? '설문 완료 · 오늘자 최종 결과로 업데이트됨' : '설문 완료 · 이력 자동 저장됨'}
+                            </span>
+                            <span class="text-xs font-mono text-slate-400">${latest ? getDateOnly(latest.date) : formatTodayDate()}</span>
+                        </div>
+
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-2">
+                            이번 판단: <span class="text-cyan-300">${latest ? latest.actionSummary : ''}</span>
+                        </h2>
+                        <p class="text-sm text-slate-300 mb-6">
+                            현재 누적 투표 기준: <b class="${trendClass}">${trendLabel}</b>
+                            (상승 <b class="text-emerald-400">${up}표</b> vs 하락 <b class="text-rose-400">${down}표</b>)
+                        </p>
+
+                        <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-4 space-y-2 text-sm">
+                            <div class="flex justify-between gap-3 py-1.5 border-b border-slate-800/70">
+                                <span class="text-slate-400 shrink-0">Q1. 장 마감가 비교</span>
+                                <span class="font-semibold text-right ${currentAnswers.q1 === 'UP' ? 'text-emerald-300' : 'text-rose-300'}">${latest ? latest.q1Label : ''}</span>
+                            </div>
+                            <div class="flex justify-between gap-3 py-1.5 border-b border-slate-800/70">
+                                <span class="text-slate-400 shrink-0">Q2. 1H 20일선 위치</span>
+                                <span class="font-semibold text-right ${currentAnswers.q2 === 'YES' ? 'text-emerald-300' : 'text-amber-300'}">${latest ? latest.q2Label : ''}</span>
+                            </div>
+                            <div class="flex justify-between gap-3 py-1.5">
+                                <span class="text-slate-400 shrink-0">Q3. 직전 1H 터치</span>
+                                <span class="font-semibold text-right ${currentAnswers.q3 === 'YES' ? 'text-cyan-300' : 'text-slate-400'}">${latest ? latest.q3Label : ''}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function renderHistorySection() {
+            const list = loadHistory();
+            const listEl = document.getElementById('history-list');
+            const countEl = document.getElementById('history-count-badge');
+            countEl.textContent = `${list.length}건`;
+
+            if (list.length === 0) {
+                listEl.innerHTML = `<div class="text-center text-xs sm:text-sm text-slate-500 py-6">아직 저장된 설문 이력이 없습니다. 위 설문을 완료하면 날짜와 선택 정보가 자동으로 기록됩니다.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = list.map(item => `
+                <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 transition">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-mono text-slate-400">${getDateOnly(item.date)}</span>
+                            <span class="px-2 py-0.5 rounded text-[11px] font-bold border ${item.trendVote === 'UP' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">
+                                ${item.trendVote === 'UP' ? '상승 +1표' : '하락 +1표'}
+                            </span>
+                        </div>
+                        <button onclick="deleteHistoryItem(${item.id})" class="text-[11px] text-slate-500 hover:text-rose-400 transition">삭제</button>
+                    </div>
+                    <div class="text-xs sm:text-sm text-slate-200 font-semibold mb-1">${item.actionSummary}</div>
+                    <div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                        <span>• Q1: ${item.q1Label}</span>
+                        <span>• Q2: ${item.q2Label}</span>
+                        <span>• Q3: ${item.q3Label}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function render() {
+            renderVoteBadge();
+            renderBreadcrumbs();
+            renderMainCard();
+            renderHistorySection();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('app-version-badge').textContent = APP_VERSION;
+            document.getElementById('footer-version').textContent = APP_VERSION;
+            render();
+        });
+    </script>
+</body>
+</html>
