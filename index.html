@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>추세 판별 설문 & 매매 의사결정 (v1.30)</title>
+    <title>추세 판별 설문 & 매매 의사결정 (v1.31)</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & Noto Sans KR -->
@@ -69,7 +69,7 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">추세 판별 설문 & 매매 기록</h1>
-                            <span id="app-version-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-300 border border-emerald-700/50">v1.30</span>
+                            <span id="app-version-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-300 border border-emerald-700/50">v1.31</span>
                         </div>
                         <p class="text-xs text-slate-400">월별 추세 달력(상승: 파랑 / 하락: 빨강) 및 일자별 이력 자동 저장</p>
                     </div>
@@ -225,8 +225,8 @@
                             <option value="year">년도별</option>
                             <option value="month">월별</option>
                         </select>
-                        <select id="export-year-select" onchange="populateExportMonthSelect(); renderVoteBadge();" class="hidden px-2 py-1 rounded-lg text-xs bg-slate-950 border border-slate-700 text-slate-200 focus:outline-none focus:border-blue-500"></select>
-                        <select id="export-month-select" onchange="renderVoteBadge()" class="hidden px-2 py-1 rounded-lg text-xs bg-slate-950 border border-slate-700 text-slate-200 focus:outline-none focus:border-blue-500"></select>
+                        <select id="export-year-select" onchange="populateExportMonthSelect(); renderHistorySection();" class="hidden px-2 py-1 rounded-lg text-xs bg-slate-950 border border-slate-700 text-slate-200 focus:outline-none focus:border-blue-500"></select>
+                        <select id="export-month-select" onchange="renderHistorySection()" class="hidden px-2 py-1 rounded-lg text-xs bg-slate-950 border border-slate-700 text-slate-200 focus:outline-none focus:border-blue-500"></select>
                         <button onclick="exportHistoryJSON()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition">
                             Export
                         </button>
@@ -286,7 +286,7 @@
                     </div>
                 </div>
 
-                <!-- 10개 계좌 시뮬레이션 설정 바 (v1.30) -->
+                <!-- 10개 계좌 시뮬레이션 설정 바 (v1.31) -->
                 <div class="px-4 sm:px-5 pt-4 pb-3 border-b border-slate-800 bg-slate-950/40">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                         <div class="flex flex-wrap items-center gap-2">
@@ -354,7 +354,7 @@
             <p>※ 설문 이력은 브라우저(localStorage)에 일자별 최종 결과로 자동 저장됩니다.</p>
             <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-400">
                 <span>현재 버전</span>
-                <span id="footer-version" class="font-bold text-emerald-400">v1.30</span>
+                <span id="footer-version" class="font-bold text-emerald-400">v1.31</span>
             </div>
         </footer>
     </div>
@@ -426,7 +426,7 @@
         /**
          * 소스코드 버전 관리
          */
-        const APP_VERSION = 'v1.30';
+        const APP_VERSION = 'v1.31';
         const STORAGE_KEY = 'ai_trend_survey_history_v1';
 
         let step = 1; // 1, 2, 3(조건부), 4(결과)
@@ -1344,16 +1344,27 @@
             const list = loadHistory();
             const listEl = document.getElementById('history-list');
             const countEl = document.getElementById('history-count-badge');
-            countEl.textContent = `${list.length}건`;
             syncExportSelectors();
             renderVoteBadge();
+
+            const { label: filterLabel, records: filteredList } = getFilteredHistoryByExportScope(list);
+            const scopeEl = document.getElementById('export-scope-select');
+            const isFiltered = scopeEl && scopeEl.value !== 'all';
+            countEl.textContent = isFiltered
+                ? `${filteredList.length}건 / 전체 ${list.length}건`
+                : `${list.length}건`;
 
             if (list.length === 0) {
                 listEl.innerHTML = `<div class="text-center text-xs sm:text-sm text-slate-500 py-6">아직 저장된 설문 이력이 없습니다. 위 설문을 완료하면 날짜와 선택 정보가 자동으로 기록됩니다.</div>`;
                 return;
             }
 
-            listEl.innerHTML = list.map(item => {
+            if (filteredList.length === 0) {
+                listEl.innerHTML = `<div class="text-center text-xs sm:text-sm text-slate-500 py-6">선택한 기간(${filterLabel})에 저장된 설문 이력이 없습니다.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = filteredList.map(item => {
                 let badgeClass = 'bg-slate-800 text-slate-400 border-slate-700';
                 let badgeText = '투표 미반영';
                 if (item.trendVote === 'UP') {
@@ -1652,7 +1663,7 @@
         }
 
         /* ============================================
-           통계 리포트 모달 관련 함수 (v1.30)
+           통계 리포트 모달 관련 함수 (v1.31)
            ============================================ */
         let currentMainTab = 'survey';
 
@@ -1815,7 +1826,7 @@
         }
 
         /* ============================================
-           10개 계좌 시뮬레이션 분석 로직 (v1.30)
+           10개 계좌 시뮬레이션 분석 로직 (v1.31)
            ============================================ */
         const SIM_STORAGE_KEY = 'ai_trend_sim_settings_v1';
         let hasCalculatedReport = false;
@@ -2663,7 +2674,7 @@
             document.getElementById('app-version-badge').textContent = APP_VERSION;
             document.getElementById('footer-version').textContent = APP_VERSION;
             const expScope = document.getElementById('export-scope-select');
-            if (expScope) expScope.addEventListener('change', () => { syncExportSelectors(); renderVoteBadge(); });
+            if (expScope) expScope.addEventListener('change', () => { syncExportSelectors(); renderHistorySection(); });
             syncExportSelectors();
             render();
         });
