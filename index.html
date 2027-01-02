@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>추세 판별 설문 & 매매 의사결정 (v1.20)</title>
+    <title>추세 판별 설문 & 매매 의사결정 (v1.21)</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & Noto Sans KR -->
@@ -69,7 +69,7 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">추세 판별 설문 & 매매 기록</h1>
-                            <span id="app-version-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-300 border border-emerald-700/50">v1.20</span>
+                            <span id="app-version-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-300 border border-emerald-700/50">v1.21</span>
                         </div>
                         <p class="text-xs text-slate-400">월별 추세 달력(상승: 파랑 / 하락: 빨강) 및 일자별 이력 자동 저장</p>
                     </div>
@@ -220,7 +220,7 @@
             <p>※ 설문 이력은 브라우저(localStorage)에 일자별 최종 결과로 자동 저장됩니다.</p>
             <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-400">
                 <span>현재 버전</span>
-                <span id="footer-version" class="font-bold text-emerald-400">v1.20</span>
+                <span id="footer-version" class="font-bold text-emerald-400">v1.21</span>
             </div>
         </footer>
     </div>
@@ -292,7 +292,7 @@
         /**
          * 소스코드 버전 관리
          */
-        const APP_VERSION = 'v1.20';
+        const APP_VERSION = 'v1.21';
         const STORAGE_KEY = 'ai_trend_survey_history_v1';
 
         let step = 1; // 1, 2, 3(조건부), 4(결과)
@@ -328,7 +328,21 @@
 
         function getDateOnly(dateStr) {
             if (!dateStr) return formatTodayDate();
-            return String(dateStr).slice(0, 10);
+            const s = String(dateStr).trim();
+            const m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+            if (m) {
+                return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+            }
+            return s.slice(0, 10);
+        }
+
+        function getDateSortKey(dateStr) {
+            const d = getDateOnly(dateStr);
+            const parts = d.split('-').map(Number);
+            if (parts.length === 3 && !parts.some(Number.isNaN)) {
+                return parts[0] * 10000 + parts[1] * 100 + parts[2];
+            }
+            return 0;
         }
 
         function formatTodayDate() {
@@ -365,7 +379,7 @@
                     normalized.push({ ...item, date: dateOnly });
                 }
             }
-            normalized.sort((a, b) => getDateOnly(b.date).localeCompare(getDateOnly(a.date)));
+            normalized.sort((a, b) => getDateSortKey(b.date) - getDateSortKey(a.date));
             return normalized;
         }
 
@@ -757,7 +771,7 @@
                     lastSavedWasUpdated = false;
                 }
 
-                list.unshift(record);
+                list.push(record);
                 saveHistory(list);
                 lastSavedRecord = record;
                 isSavedForCurrentRun = true;
