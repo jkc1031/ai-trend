@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>추세 판별 설문 & 매매 의사결정 (v1.15)</title>
+    <title>추세 판별 설문 & 매매 의사결정 (v1.16)</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & Noto Sans KR -->
@@ -69,7 +69,7 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">추세 판별 설문 & 매매 기록</h1>
-                            <span id="app-version-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-300 border border-emerald-700/50">v1.15</span>
+                            <span id="app-version-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-300 border border-emerald-700/50">v1.16</span>
                         </div>
                         <p class="text-xs text-slate-400">월별 추세 달력(상승: 파랑 / 하락: 빨강) 및 일자별 이력 자동 저장</p>
                     </div>
@@ -229,7 +229,7 @@
             <p>※ 설문 이력은 브라우저(localStorage)에 일자별 최종 결과로 자동 저장됩니다.</p>
             <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-400">
                 <span>현재 버전</span>
-                <span id="footer-version" class="font-bold text-emerald-400">v1.15</span>
+                <span id="footer-version" class="font-bold text-emerald-400">v1.16</span>
             </div>
         </footer>
     </div>
@@ -301,7 +301,7 @@
         /**
          * 소스코드 버전 관리
          */
-        const APP_VERSION = 'v1.15';
+        const APP_VERSION = 'v1.16';
         const STORAGE_KEY = 'ai_trend_survey_history_v1';
 
         let step = 1; // 1, 2, 3(조건부), 4(결과)
@@ -344,6 +344,22 @@
             const yyyy = now.getFullYear();
             const mm = String(now.getMonth() + 1).padStart(2, '0');
             const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        /**
+         * 주말(토·일)을 제외한 다음 평일 날짜 반환 (YYYY-MM-DD)
+         */
+        function getNextWeekdayDate(dateStr) {
+            const clean = getDateOnly(dateStr);
+            const [y, m, d] = clean.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            do {
+                dt.setDate(dt.getDate() + 1);
+            } while (dt.getDay() === 0 || dt.getDay() === 6); // 0: 일, 6: 토
+            const yyyy = dt.getFullYear();
+            const mm = String(dt.getMonth() + 1).padStart(2, '0');
+            const dd = String(dt.getDate()).padStart(2, '0');
             return `${yyyy}-${mm}-${dd}`;
         }
 
@@ -724,6 +740,11 @@
                 saveHistory(list);
                 lastSavedRecord = record;
                 isSavedForCurrentRun = true;
+
+                // 등록 완료 시 상단 날짜를 주말 제외 다음 평일로 자동 변경
+                targetDate = getNextWeekdayDate(saveDate);
+                const inputEl = document.getElementById('target-date-input');
+                if (inputEl) inputEl.value = targetDate;
             }
             render();
         }
@@ -1032,7 +1053,7 @@
                     <div class="animate-card border-2 border-emerald-500/40 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/30 rounded-3xl p-6 sm:p-8 shadow-2xl">
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
                             <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-                                ${lastSavedWasUpdated ? `설문 완료 · ${targetDate} 최종 결과로 업데이트됨` : `설문 완료 · ${targetDate} 이력 자동 저장됨`}
+                                ${lastSavedWasUpdated ? `설문 완료 · ${latest ? getDateOnly(latest.date) : targetDate} 최종 결과로 업데이트됨` : `설문 완료 · ${latest ? getDateOnly(latest.date) : targetDate} 이력 자동 저장됨`}
                             </span>
                             <span class="text-xs font-mono text-slate-400">${latest ? getDateOnly(latest.date) : targetDate}</span>
                         </div>
