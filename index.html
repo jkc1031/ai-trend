@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>추세 판별 설문 & 매매 의사결정 (v1.19)</title>
+    <title>추세 판별 설문 & 매매 의사결정 (v1.20)</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & Noto Sans KR -->
@@ -69,7 +69,7 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">추세 판별 설문 & 매매 기록</h1>
-                            <span id="app-version-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-300 border border-emerald-700/50">v1.19</span>
+                            <span id="app-version-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-300 border border-emerald-700/50">v1.20</span>
                         </div>
                         <p class="text-xs text-slate-400">월별 추세 달력(상승: 파랑 / 하락: 빨강) 및 일자별 이력 자동 저장</p>
                     </div>
@@ -220,7 +220,7 @@
             <p>※ 설문 이력은 브라우저(localStorage)에 일자별 최종 결과로 자동 저장됩니다.</p>
             <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-400">
                 <span>현재 버전</span>
-                <span id="footer-version" class="font-bold text-emerald-400">v1.19</span>
+                <span id="footer-version" class="font-bold text-emerald-400">v1.20</span>
             </div>
         </footer>
     </div>
@@ -292,7 +292,7 @@
         /**
          * 소스코드 버전 관리
          */
-        const APP_VERSION = 'v1.19';
+        const APP_VERSION = 'v1.20';
         const STORAGE_KEY = 'ai_trend_survey_history_v1';
 
         let step = 1; // 1, 2, 3(조건부), 4(결과)
@@ -819,13 +819,34 @@
         }
 
         function exportHistoryCSV() {
-            const list = loadHistory();
-            if (list.length === 0) {
+            const allList = loadHistory();
+            if (allList.length === 0) {
                 alert('내보낼 이력이 없습니다.');
                 return;
             }
+
+            const scope = document.getElementById('export-scope-select').value;
+            const year = document.getElementById('export-year-select').value;
+            const month = document.getElementById('export-month-select').value;
+
+            let filtered = allList;
+            let suffix = '전체';
+            if (scope === 'year') {
+                filtered = allList.filter(item => getDateOnly(item.date).startsWith(`${year}-`));
+                suffix = `${year}년`;
+            } else if (scope === 'month') {
+                const ym = `${year}-${month}`;
+                filtered = allList.filter(item => getDateOnly(item.date).startsWith(ym));
+                suffix = `${year}년_${month}월`;
+            }
+
+            if (filtered.length === 0) {
+                alert('선택한 기간에 해당하는 이력이 없습니다.');
+                return;
+            }
+
             const headers = ['날짜', '추세투표결과', 'Q1_장마감가비교', 'Q2_20일선여부', 'Q3_터치여부', 'Q3_터치횟수', '최종행동요약', '종가'];
-            const rows = list.map(item => {
+            const rows = filtered.map(item => {
                 const voteText = item.trendVote === 'UP'
                     ? '상승(+1)'
                     : (item.trendVote === 'DOWN' ? '하락(+1)' : '미반영(조건불일치)');
@@ -845,7 +866,7 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `ai-trend-history_${formatTodayDate()}.csv`;
+            a.download = `ai-trend-history_${suffix}.csv`;
             a.click();
             URL.revokeObjectURL(url);
         }
