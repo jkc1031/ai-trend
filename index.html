@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>추세 판별 설문 & 매매 의사결정 (v1.18)</title>
+    <title>추세 판별 설문 & 매매 의사결정 (v1.19)</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & Noto Sans KR -->
@@ -69,7 +69,7 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">추세 판별 설문 & 매매 기록</h1>
-                            <span id="app-version-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-300 border border-emerald-700/50">v1.18</span>
+                            <span id="app-version-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-300 border border-emerald-700/50">v1.19</span>
                         </div>
                         <p class="text-xs text-slate-400">월별 추세 달력(상승: 파랑 / 하락: 빨강) 및 일자별 이력 자동 저장</p>
                     </div>
@@ -220,7 +220,7 @@
             <p>※ 설문 이력은 브라우저(localStorage)에 일자별 최종 결과로 자동 저장됩니다.</p>
             <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-400">
                 <span>현재 버전</span>
-                <span id="footer-version" class="font-bold text-emerald-400">v1.18</span>
+                <span id="footer-version" class="font-bold text-emerald-400">v1.19</span>
             </div>
         </footer>
     </div>
@@ -292,7 +292,7 @@
         /**
          * 소스코드 버전 관리
          */
-        const APP_VERSION = 'v1.18';
+        const APP_VERSION = 'v1.19';
         const STORAGE_KEY = 'ai_trend_survey_history_v1';
 
         let step = 1; // 1, 2, 3(조건부), 4(결과)
@@ -300,10 +300,11 @@
         let calendarYear = 2027;
         let calendarMonth = 0; // 0-indexed (0 = 1월)
         let currentAnswers = {
-            q1: null,          // 'UP' | 'DOWN'
+            q1: null,          // 'UP' | 'DOWN' | 'SIDEWAYS'
             q2: null,          // 'YES' (20일선 위) | 'NO' (20일선 아래)
             q3: null,          // 'YES' | 'NO' | 'SKIP'
-            q3TouchCount: 1
+            q3TouchCount: 1,
+            closingPrice: ''   // 종가 (선택 또는 숫자 입력)
         };
         let isSavedForCurrentRun = false;
         let lastSavedWasUpdated = false;
@@ -648,7 +649,7 @@
             } else {
                 currentAnswers.q3 = 'SKIP';
                 currentAnswers.q3TouchCount = 0;
-                completeSurvey();
+                goToClosePriceStep();
             }
         }
 
@@ -656,7 +657,7 @@
             currentAnswers.q3 = choice;
             if (choice === 'NO') {
                 currentAnswers.q3TouchCount = 0;
-                completeSurvey();
+                goToClosePriceStep();
             } else {
                 if (!currentAnswers.q3TouchCount || currentAnswers.q3TouchCount < 1) {
                     currentAnswers.q3TouchCount = 1;
@@ -674,8 +675,36 @@
             if (pctEl) pctEl.textContent = `${currentAnswers.q3TouchCount * 100}% 추가매수`;
         }
 
-        function completeSurvey() {
+        function goToClosePriceStep() {
+            const existing = loadHistory().find(item => getDateOnly(item.date) === targetDate);
+            if (!currentAnswers.closingPrice && existing && existing.closingPrice !== undefined && existing.closingPrice !== null && existing.closingPrice !== '') {
+                currentAnswers.closingPrice = String(existing.closingPrice);
+            }
             step = 4;
+            render();
+            setTimeout(() => {
+                const input = document.getElementById('closing-price-input');
+                if (input) input.focus();
+            }, 60);
+        }
+
+        function onClosingPriceInput(val) {
+            currentAnswers.closingPrice = val;
+        }
+
+        function onClosingPriceKeydown(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                completeSurvey();
+            }
+        }
+
+        function completeSurvey() {
+            const inputElPrice = document.getElementById('closing-price-input');
+            if (inputElPrice) {
+                currentAnswers.closingPrice = inputElPrice.value.trim();
+            }
+            step = 5;
             if (!isSavedForCurrentRun) {
                 const list = loadHistory();
                 const saveDate = targetDate || formatTodayDate();
@@ -716,7 +745,8 @@
                     q3: currentAnswers.q3,
                     q3TouchCount: currentAnswers.q3 === 'YES' ? currentAnswers.q3TouchCount : 0,
                     q3Label,
-                    actionSummary
+                    actionSummary,
+                    closingPrice: (currentAnswers.closingPrice || '').trim()
                 };
 
                 const existingIndex = list.findIndex(item => getDateOnly(item.date) === saveDate);
@@ -739,7 +769,7 @@
 
                 // 이동한 다음 날짜가 미등록이든 이미 등록된 날짜(수정 모드)이든 항상 설문 첫 페이지(Q1)로 전환
                 step = 1;
-                currentAnswers = { q1: null, q2: null, q3: null, q3TouchCount: 1 };
+                currentAnswers = { q1: null, q2: null, q3: null, q3TouchCount: 1, closingPrice: '' };
                 isSavedForCurrentRun = false;
                 q3RequiredForCurrentRun = false;
             }
@@ -748,9 +778,11 @@
 
         function goBack() {
             if (step <= 1) return;
-            if (step === 4) {
-                step = q3RequiredForCurrentRun ? 3 : 2;
+            if (step === 5) {
+                step = 4;
                 isSavedForCurrentRun = false;
+            } else if (step === 4) {
+                step = q3RequiredForCurrentRun ? 3 : 2;
             } else {
                 step -= 1;
             }
@@ -764,7 +796,7 @@
                 if (inputEl) inputEl.value = targetDate;
             }
             step = 1;
-            currentAnswers = { q1: null, q2: null, q3: null, q3TouchCount: 1 };
+            currentAnswers = { q1: null, q2: null, q3: null, q3TouchCount: 1, closingPrice: '' };
             isSavedForCurrentRun = false;
             lastSavedWasUpdated = false;
             lastSavedRecord = null;
@@ -792,7 +824,7 @@
                 alert('내보낼 이력이 없습니다.');
                 return;
             }
-            const headers = ['날짜', '추세투표결과', 'Q1_장마감가비교', 'Q2_20일선여부', 'Q3_터치여부', 'Q3_터치횟수', '최종행동요약'];
+            const headers = ['날짜', '추세투표결과', 'Q1_장마감가비교', 'Q2_20일선여부', 'Q3_터치여부', 'Q3_터치횟수', '최종행동요약', '종가'];
             const rows = list.map(item => {
                 const voteText = item.trendVote === 'UP'
                     ? '상승(+1)'
@@ -804,7 +836,8 @@
                     `"${item.q2Label}"`,
                     `"${item.q3Label}"`,
                     item.q3TouchCount,
-                    `"${item.actionSummary}"`
+                    `"${item.actionSummary}"`,
+                    `"${item.closingPrice || ''}"`
                 ].join(',');
             });
             const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
@@ -881,8 +914,8 @@
 
             backBtn.disabled = step <= 1;
 
-            const totalSteps = q3RequiredForCurrentRun ? 3 : 2;
-            if (step === 4) {
+            const totalSteps = q3RequiredForCurrentRun ? 4 : 3;
+            if (step === 5) {
                 counterEl.textContent = lastSavedWasUpdated ? '설문 완료 · 최종 업데이트됨' : '설문 완료 · 저장됨';
                 counterEl.className = 'text-xs font-semibold text-emerald-300 bg-emerald-950/60 border border-emerald-700/60 px-2.5 py-0.5 rounded-full';
             } else {
@@ -898,13 +931,17 @@
                 ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs border ${currentAnswers.q2 === 'YES' ? 'bg-blue-500/15 text-blue-300 border-blue-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">Q2: ${currentAnswers.q2 === 'YES' ? '20일선 위 (매수)' : '20일선 아래 (관망)'}</span>`
                 : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs ${step === 2 ? 'bg-blue-500/15 text-blue-300 border border-blue-500/40 font-semibold' : 'bg-slate-800/60 text-slate-500 border border-slate-800'}">Q2. 1H 20일선 위</span>`;
 
+            const closeChip = step === 5 && currentAnswers.closingPrice
+                ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs border bg-emerald-500/15 text-emerald-300 border-emerald-500/30">종가: ${currentAnswers.closingPrice}</span>`
+                : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs ${step === 4 ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-semibold' : 'bg-slate-800/60 text-slate-500 border border-slate-800'}">종가 입력</span>`;
+
             if (q3RequiredForCurrentRun) {
-                const q3Chip = step === 4
+                const q3Chip = step >= 4
                     ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs border ${currentAnswers.q3 === 'YES' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' : 'bg-slate-800 text-slate-300 border-slate-700'}">Q3: ${currentAnswers.q3 === 'YES' ? `${currentAnswers.q3TouchCount}회 (${currentAnswers.q3TouchCount * 100}%)` : '터치 없음'}</span>`
                     : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs ${step === 3 ? 'bg-blue-500/15 text-blue-300 border border-blue-500/40 font-semibold' : 'bg-slate-800/60 text-slate-500 border border-slate-800'}">Q3. 직전 1H 터치</span>`;
-                chipsEl.innerHTML = `${q1Chip}<span class="text-slate-600 text-xs">→</span>${q2Chip}<span class="text-slate-600 text-xs">→</span>${q3Chip}`;
+                chipsEl.innerHTML = `${q1Chip}<span class="text-slate-600 text-xs">→</span>${q2Chip}<span class="text-slate-600 text-xs">→</span>${q3Chip}<span class="text-slate-600 text-xs">→</span>${closeChip}`;
             } else {
-                chipsEl.innerHTML = `${q1Chip}<span class="text-slate-600 text-xs">→</span>${q2Chip}`;
+                chipsEl.innerHTML = `${q1Chip}<span class="text-slate-600 text-xs">→</span>${q2Chip}<span class="text-slate-600 text-xs">→</span>${closeChip}`;
             }
         }
 
@@ -1026,12 +1063,54 @@
                                     <button onclick="adjustTouchCount(-1)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xl font-bold">-</button>
                                     <span id="touch-count-val" class="w-10 text-center text-2xl font-extrabold text-cyan-300">${currentAnswers.q3TouchCount}</span>
                                     <button onclick="adjustTouchCount(1)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xl font-bold">+</button>
-                                    <button onclick="completeSurvey()" class="ml-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg transition active:scale-[0.98]">
-                                        완료 & 저장
+                                    <button onclick="goToClosePriceStep()" class="ml-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg transition active:scale-[0.98]">
+                                        다음 (종가 입력)
                                     </button>
                                 </div>
                             </div>
                         ` : ''}
+                    </div>
+                `;
+            } else if (step === 4) {
+                const isEditMode = loadHistory().some(item => getDateOnly(item.date) === targetDate);
+                container.innerHTML = `
+                    <div class="animate-card bg-slate-900/90 backdrop-blur-xl border border-emerald-500/40 rounded-3xl p-6 sm:p-9 shadow-2xl">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-950/60 text-emerald-300 border border-emerald-700/50">
+                                <span class="text-emerald-400 font-bold">마지막 단계</span><span class="text-emerald-600">·</span>종가 입력
+                            </span>
+                            <div class="flex items-center gap-2">
+                                ${isEditMode
+                                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">수정 모드</span>`
+                                    : ''}
+                                <span class="text-xs font-mono ${isPastDate ? 'text-amber-300' : 'text-slate-400'}">기록 날짜: ${targetDate}</span>
+                            </div>
+                        </div>
+                        <h2 class="text-2xl sm:text-3xl font-bold text-white leading-snug mb-3 break-keep">
+                            장 마감 종가를 입력해 주세요.
+                        </h2>
+                        <p class="text-sm sm:text-base text-slate-400 mb-6 leading-relaxed break-keep">
+                            입력한 종가는 하단 이력(Q3 옆)과 CSV·JSON 백업에 함께 저장됩니다. <span class="text-slate-500">(비워두고 저장 가능)</span>
+                        </p>
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                            <input
+                                type="number"
+                                step="any"
+                                inputmode="decimal"
+                                id="closing-price-input"
+                                value="${currentAnswers.closingPrice || ''}"
+                                oninput="onClosingPriceInput(this.value)"
+                                onkeydown="onClosingPriceKeydown(event)"
+                                placeholder="예: 32.45"
+                                class="flex-1 px-4 py-3.5 rounded-2xl bg-slate-950 border border-slate-700 text-lg font-mono font-bold text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition"
+                            >
+                            <button
+                                onclick="completeSurvey()"
+                                class="px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm sm:text-base shadow-lg transition active:scale-[0.98] whitespace-nowrap"
+                            >
+                                완료 &amp; 저장
+                            </button>
+                        </div>
                     </div>
                 `;
             } else {
@@ -1133,6 +1212,7 @@
                         <span>• Q1: ${item.q1Label}</span>
                         <span>• Q2: ${item.q2Label}</span>
                         <span>• Q3: ${item.q3Label}</span>
+                        ${item.closingPrice ? `<span class="text-emerald-300 font-semibold">• 종가: ${item.closingPrice}</span>` : ''}
                     </div>
                 </div>
                 `;
